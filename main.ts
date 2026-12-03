@@ -3,10 +3,11 @@
 // (u-kreutzx-one-line-only-the-late-for-work-excuse-83242b40)
 //
 // The program writes a single deadpan excuse for being late to work to
-// /output/entry.txt. The gate requires UTF-8 text of 1 to 120 characters,
-// not only white space, so the program validates its own line against
-// those exact limits — plus the single-line rule the judge's brief asks
-// for — before writing anything, and refuses to write a bad line at all.
+// <MAKEFUN_OUTPUT_DIR>/entry.txt. The gate requires UTF-8 text of 1 to
+// 120 characters, not only white space, so the program validates its own
+// line against those exact limits — plus the single-line rule the
+// judge's brief asks for — before writing anything, and refuses to
+// write a bad line at all.
 //
 // The line: my calendar booked a meeting with myself, and declining it
 // would have hurt my own feelings. It names the lateness and the morning
@@ -23,6 +24,21 @@ const EXCUSE =
 
 const MIN_CHARS = 1;
 const MAX_CHARS = 120;
+
+// Characters the gate never wants to see inside a one-line entry:
+// control characters (including tab, which a terminal or editor can
+// slip in silently) and DEL. The em dash in the excuse is a printable
+// punctuation mark, so it passes; anything below U+0020 or U+007F
+// does not.
+function hasControlCharacter(line: string): boolean {
+  for (const char of line) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code < 0x20 || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
 
 // Validate one candidate line against every condition the gate cares
 // about, and throw on the first violation so a bad line can never be
@@ -52,6 +68,30 @@ function checkLine(line: string): void {
   }
   if (line.includes("\n") || line.includes("\r")) {
     throw new Error("Excuse must be a single line.");
+  }
+  // A control character would survive the checks above yet break the
+  // plain-text gate: a tab, for example, is not a newline and is not
+  // white space at the edges, but it is not a readable character
+  // either. Reject the whole line instead of silently stripping it,
+  // so the submitted text is always exactly the reviewed text.
+  if (hasControlCharacter(line)) {
+    throw new Error("Excuse must not contain control characters.");
+  }
+  // Two spaces in a row are almost always a typo, and the gate counts
+  // every one of them toward the 120-character cap. The excuse uses
+  // single spaces throughout, so any double space is a defect.
+  if (line.includes("  ")) {
+    throw new Error("Excuse must not contain consecutive spaces.");
+  }
+  // The contest asks for one line, and the judge reads it as one
+  // sentence: it must end with a single full stop and contain no
+  // other full stop. A second sentence would make the entry read as
+  // two excuses, not one.
+  if (!line.endsWith(".")) {
+    throw new Error("Excuse must end with a full stop.");
+  }
+  if (line.slice(0, -1).includes(".")) {
+    throw new Error("Excuse must be a single sentence.");
   }
 }
 
